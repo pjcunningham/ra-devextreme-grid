@@ -117,6 +117,24 @@ export type DatagridDXPaginationProps = Omit<
   | 'onPageSizeChange'
 >;
 
+/** Ungrouped, React-Admin-owned infinite loading inside a constrained grid viewport. */
+export type DatagridDXInfiniteProps<RecordType extends RaRecord = RaRecord> = Omit<
+  DatagridDXProps<RecordType>,
+  | 'height'
+  | 'scrolling'
+  | 'defaultScrolling'
+  | 'grouping'
+  | 'groupPanel'
+  | 'defaultGroupPanel'
+  | 'onGroupPanelChange'
+> & {
+  /** Pixels, or a CSS height with a constrained parent (for example "100%"). */
+  height: number | string;
+  /** Distance from the bottom in pixels at which to load another page. Default: 100. */
+  loadMoreThreshold?: number;
+  scrolling?: Omit<NonNullable<IDataGridOptions['scrolling']>, 'mode'>;
+};
+
 type DatagridDXRemoteSummaryTotalItem = Omit<
   DxGridSummaryTotalItem,
   'summaryType' | 'skipEmptyValues'

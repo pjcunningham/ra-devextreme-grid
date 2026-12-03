@@ -6,6 +6,7 @@ describe('ra-devextreme-grid public entry point', () => {
     const exportedKeys = Object.keys(pkg).sort();
     expect(exportedKeys).toEqual([
       'DatagridDX',
+      'DatagridDXInfinite',
       'DatagridDXPagination',
       'DatagridDXRemote',
       'defaultGetDxFilterValue',

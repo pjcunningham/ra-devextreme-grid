@@ -3,6 +3,7 @@ import {
   Admin,
   Resource,
   List,
+  InfiniteList,
   Edit,
   Show,
   SimpleForm,
@@ -17,6 +18,7 @@ import {
 import { Column } from 'devextreme-react/data-grid';
 import {
   DatagridDX,
+  DatagridDXInfinite,
   DatagridDXPagination,
   DatagridDXRemote,
   parseRaFilterKey,
@@ -114,6 +116,18 @@ const sampleCustomers: Customer[] = [
   { id: 35, name: 'Ian Malcolm', company: 'InGen Bioscience', city: 'Austin', country: 'USA' },
 ];
 
+const infiniteCustomers: Customer[] = Array.from({ length: 500 }, (_, index) => {
+  const customer = sampleCustomers[index % sampleCustomers.length]!;
+  return {
+    ...customer,
+    id: index + 1,
+    name: index < sampleCustomers.length ? customer.name : `${customer.name} ${index + 1}`,
+  };
+});
+
+const customersForResource = (resource: string) =>
+  resource === 'infinite-customers' ? infiniteCustomers : sampleCustomers;
+
 const dataProvider: DatagridDXDataProvider = {
   getGrid: async <RecordType extends RaRecord = RaRecord>(
     resource: string,
@@ -131,7 +145,7 @@ const dataProvider: DatagridDXDataProvider = {
     ) as unknown as GetGridResult<RecordType>;
   },
   getList: async <RecordType extends RaRecord = RaRecord>(
-    _resource: string,
+    resource: string,
     params: GetListParams
   ) => {
     const { pagination, sort, filter = {} } = params;
@@ -141,7 +155,7 @@ const dataProvider: DatagridDXDataProvider = {
     const order = sort?.order ?? 'ASC';
 
     // 1. Filter the entire dataset before sorting and pagination
-    let filtered = [...sampleCustomers];
+    let filtered = [...customersForResource(resource)];
 
     // External search filter (q)
     if (filter.q) {
@@ -220,42 +234,43 @@ const dataProvider: DatagridDXDataProvider = {
     };
   },
   getOne: async <RecordType extends RaRecord = RaRecord>(
-    _resource: string,
+    resource: string,
     params: { id: string | number }
   ) => {
-    const record = sampleCustomers.find((c) => c.id === Number(params.id));
+    const record = customersForResource(resource).find((c) => c.id === Number(params.id));
     if (!record) {
       throw new Error('Not found');
     }
     return { data: record as unknown as RecordType };
   },
   getMany: async <RecordType extends RaRecord = RaRecord>(
-    _resource: string,
+    resource: string,
     params: { ids: (string | number)[] }
   ) => {
-    const records = sampleCustomers.filter((c) => params.ids.includes(c.id));
+    const records = customersForResource(resource).filter((c) => params.ids.includes(c.id));
     return { data: records as unknown as RecordType[] };
   },
   getManyReference: async () => ({ data: [], total: 0 }),
   create: () => Promise.reject(new Error('Read-only in Phase 3')),
   update: async <RecordType extends RaRecord = RaRecord>(
-    _resource: string,
+    resource: string,
     params: { id: string | number; data: Partial<Customer>; previousData?: Customer }
   ) => {
-    const index = sampleCustomers.findIndex((c) => c.id === Number(params.id));
+    const customers = customersForResource(resource);
+    const index = customers.findIndex((c) => c.id === Number(params.id));
     if (index === -1) {
       throw new Error('Not found');
     }
-    sampleCustomers[index] = { ...sampleCustomers[index], ...params.data } as Customer;
-    return { data: sampleCustomers[index] as unknown as RecordType };
+    customers[index] = { ...customers[index], ...params.data } as Customer;
+    return { data: customers[index] as unknown as RecordType };
   },
   updateMany: () => Promise.reject(new Error('Read-only in Phase 3')),
   delete: () => Promise.reject(new Error('Read-only in Phase 3')),
   deleteMany: () => Promise.reject(new Error('Read-only in Phase 3')),
 };
 
-const SelectedCount = (): React.JSX.Element => {
-  const { selectedIds } = useListContext<Customer>();
+const SelectedCount = ({ showLoaded = false }: { showLoaded?: boolean }): React.JSX.Element => {
+  const { selectedIds, data, total } = useListContext<Customer>();
   const count = selectedIds?.length ?? 0;
 
   return (
@@ -270,6 +285,12 @@ const SelectedCount = (): React.JSX.Element => {
     >
       <strong>Selected records:</strong> {count}{' '}
       {count > 0 && <span>(IDs: {selectedIds.join(', ')})</span>}
+      {showLoaded && (
+        <span>
+          {' '}
+          · Loaded {data?.length ?? 0} of {total ?? 0} customers
+        </span>
+      )}
     </div>
   );
 };
@@ -387,6 +408,36 @@ export const CustomerList = (): React.JSX.Element => (
   </List>
 );
 
+export const InfiniteCustomerList = (): React.JSX.Element => (
+  <InfiniteList
+    title="Infinite Customers"
+    perPage={10}
+    sort={{ field: 'id', order: 'ASC' }}
+    filters={customerFilters}
+    pagination={false}
+  >
+    <SelectedCount showLoaded />
+    <DatagridDXInfinite<Customer>
+      height="max(300px, calc(100dvh - 240px))"
+      filtering
+      selection
+      rowClick="edit"
+      showBorders
+      columnAutoWidth
+      allowColumnReordering
+      allowColumnResizing
+      columnChooser={{ enabled: true, mode: 'select' }}
+      layoutPreferenceKey="example.customers.infinite.layout"
+    >
+      <Column dataField="id" caption="ID" dataType="number" width={70} />
+      <Column dataField="name" caption="Customer Name" />
+      <Column dataField="company" caption="Company" />
+      <Column dataField="city" caption="City" />
+      <Column dataField="country" caption="Country" />
+    </DatagridDXInfinite>
+  </InfiniteList>
+);
+
 export const RemoteCustomerList = (): React.JSX.Element => (
   <DatagridDXRemote<Customer>
     paging={{ pageSize: 10 }}
@@ -428,6 +479,13 @@ export function App(): React.JSX.Element {
   return (
     <Admin dataProvider={dataProvider} theme={defaultLightTheme}>
       <Resource name="customers" list={CustomerList} edit={CustomerEdit} show={CustomerShow} />
+      <Resource
+        name="infinite-customers"
+        list={InfiniteCustomerList}
+        edit={CustomerEdit}
+        show={CustomerShow}
+        options={{ label: 'Infinite customers' }}
+      />
       <Resource
         name="remote-customers"
         list={RemoteCustomerList}

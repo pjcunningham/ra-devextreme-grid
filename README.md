@@ -19,10 +19,10 @@
 
 `ra-devextreme-grid` combines [React-Admin](https://marmelab.com/react-admin/)'s application architecture (resource management, authentication, routing, and controllers) with the rich UI capabilities of [DevExpress DevExtreme React DataGrid](https://js.devexpress.com/React/Documentation/Guide/UI_Components/DataGrid/Getting_Started_with_DataGrid/).
 
-The library provides two distinct components with clear ownership boundaries:
+The library provides two data ownership modes:
 
 ```text
-DatagridDX
+DatagridDX / DatagridDXInfinite
   React-Admin ListController / dataProvider.getList()
   React-Admin owns pagination, sorting, filtering, selection, and record state.
   DevExtreme renders presentation, column resizing, reordering, and column chooser.
@@ -143,6 +143,68 @@ export const App = () => (
 ```
 
 ---
+
+## Infinite Lists (`DatagridDXInfinite`)
+
+Use `DatagridDXInfinite` inside React-Admin's `InfiniteList` (or `InfiniteListBase`)
+to load another batch when the user scrolls near the bottom of a fixed-height grid:
+
+```tsx
+import { InfiniteList } from 'react-admin';
+import { Column } from 'devextreme-react/data-grid';
+import { DatagridDXInfinite } from 'ra-devextreme-grid';
+
+const CustomerList = () => (
+  <InfiniteList perPage={50} pagination={false} sort={{ field: 'id', order: 'ASC' }}>
+    <DatagridDXInfinite
+      height={600}
+      loadMoreThreshold={100}
+      filtering
+      selection
+      rowClick="edit"
+      layoutPreferenceKey="customers.infinite.layout"
+    >
+      <Column dataField="id" dataType="number" width={80} />
+      <Column dataField="name" />
+      <Column dataField="country" />
+    </DatagridDXInfinite>
+  </InfiniteList>
+);
+```
+
+- React-Admin owns fetching through the standard `dataProvider.getList()` method.
+  Return either `total` or `pageInfo.hasNextPage`. No `getGrid()` method is needed.
+- Set `pagination={false}` on `InfiniteList` so only the grid triggers page loading.
+  Do not add `DatagridDXPagination` or `InfinitePagination` alongside it.
+- `height` is required: a positive pixel number or a CSS height with a constrained
+  parent. `height="auto"` is unsupported. The document itself does not trigger loading.
+- `loadMoreThreshold` is the distance from the bottom in pixels at which to fetch
+  the next batch (default `100`, minimum `0`). Short batches automatically fill the viewport.
+- Sorting, filtering, row navigation, column layout persistence, and selection reuse
+  the managed grid behaviour. Sorting/filtering changes restart the result set and
+  scroll to the top. Use a stable backend sort, including an ID tie-breaker where needed.
+- The header selection checkbox selects **all loaded records**, including those
+  outside the viewport; it does not select records that have not been fetched.
+  Existing off-list selections remain preserved as in `DatagridDX`.
+- Existing rows stay usable while loading the next batch. A failed next-page request
+  pauses automatic loading and shows a Retry button. Query-level retries configured
+  through React-Admin's `queryOptions` still apply before this error is shown.
+- Grouping is unsupported in this first version. Do not configure `groupIndex`,
+  native grouping controls, or native infinite/virtual data-paging modes. Optional
+  `scrolling` presentation settings are supported, with data scrolling locked to
+  `standard`; React-Admin supplies the accumulated records.
+- Loaded records remain in React-Admin's query cache and the grid's data array;
+  memory usage grows as more batches are fetched.
+
+The additional loading/error messages can be translated using
+`ra-devextreme-grid.infinite.loading`, `ra-devextreme-grid.infinite.error`, and
+`ra.action.retry`. Initial loading/empty/error presentation remains owned by
+React-Admin. Refs expose the same DevExtreme `DataGridRef` as `DatagridDX`.
+
+Run `pnpm dev` and choose **Infinite customers** for an interactive example.
+Run `pnpm test:e2e:infinite` for isolated browser checks; these require Chromium
+installed through Playwright (`pnpm exec playwright install chromium`) and use
+port 5175 without starting the FastAPI backend.
 
 ## Quick Start: Remote Mode (`DatagridDXRemote`)
 

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- `DatagridDXInfinite` and `DatagridDXInfiniteProps` for ungrouped React-Admin
+  `InfiniteList` / `InfiniteListBase` views. Loads batches on internal grid scrolling,
+  preserves managed filtering/sorting/selection/navigation, and supports retry after
+  next-page failures. Uses standard `getList()` providers with totals or partial pagination.
+- Infinite customers example and isolated Chromium coverage (`pnpm test:e2e:infinite`).
+
 ## [0.1.0] - 2026-09-11
 
 Initial public release candidate of `ra-devextreme-grid`, providing first-class integration between DevExpress DevExtreme React DataGrid and React-Admin.

@@ -132,12 +132,14 @@ export default defineConfig({
 import { useState } from 'react';
 import {
   DatagridDX,
+  DatagridDXInfinite,
   DatagridDXPagination,
   DatagridDXRemote,
   defaultGetDxFilterValue,
   defaultGetRaFilters,
   parseRaFilterKey,
   type DatagridDXProps,
+  type DatagridDXInfiniteProps,
   type DatagridDXDataProvider,
   type GetGridParams,
   type GetGridResult,
@@ -147,7 +149,7 @@ import {
   type ParsedRaFilterKey,
 } from 'ra-devextreme-grid';
 import { Column } from 'devextreme-react/data-grid';
-import { Admin, Resource, List, type RaRecord } from 'react-admin';
+import { Admin, Resource, List, InfiniteList, type RaRecord } from 'react-admin';
 
 interface CustomerRecord extends RaRecord<number> {
   id: number;
@@ -209,6 +211,22 @@ const ManagedCustomerList = () => {
   );
 };
 
+const InfiniteCustomerList = () => {
+  const infiniteProps: DatagridDXInfiniteProps<CustomerRecord> = {
+    height: 500,
+    selection: true,
+    rowClick: 'edit',
+  };
+  return (
+    <InfiniteList pagination={false}>
+      <DatagridDXInfinite<CustomerRecord> {...infiniteProps}>
+        <Column dataField="id" />
+        <Column dataField="name" />
+      </DatagridDXInfinite>
+    </InfiniteList>
+  );
+};
+
 // 3. Remote Grid Consumer Component (Native, outside <List>)
 const RemoteCustomerGrid = () => {
   return (
@@ -243,6 +261,7 @@ export const App = () => {
 
   return (
     <Admin dataProvider={mockRemoteDataProvider}>
+      <Resource name="infinite-customers" list={InfiniteCustomerList} />
       <button onClick={() => setMode(mode === 'managed' ? 'remote' : 'managed')}>
         Switch Mode
       </button>
