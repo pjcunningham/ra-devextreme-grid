@@ -42,11 +42,16 @@ Create the writable database directory and assign it to the service account. The
 
 ```sh
 GRID_DATABASE_URL=sqlite:////var/lib/ra-devextreme-grid-demo/demo.db \
+GRID_SEED_COUNT=500 \
 uv run --directory /opt/ra-devextreme-grid-demo/backend --locked \
     uvicorn app.main:app --host 127.0.0.1 --port 8001
 ```
 
-Keep Uvicorn on localhost behind Nginx. One process is sufficient for this small SQLite demo. Startup creates the schema and idempotently seeds the existing deterministic 100-record synthetic dataset when the database is empty. The API exposes no create, update, or delete route.
+Keep Uvicorn on localhost behind Nginx. One process is sufficient for this small SQLite demo. Startup creates the schema and seeds **500 deterministic synthetic customers** when the database is empty. `GRID_SEED_COUNT` configures the seed size (1–100000); its application default and the example service setting are 500. The API exposes no create, update, or delete route.
+
+Seeding happens only for an empty database. Updating the application, changing
+`GRID_SEED_COUNT`, or restarting the service does not expand an existing 100-record
+database. Use the database-switch procedure below when upgrading an older deployment.
 
 Install the example systemd unit as a starting point, adapt its placeholder user and paths, then run `systemctl daemon-reload`, enable, and start it. `ProtectSystem=strict` and `ReadWritePaths` leave only the demo data directory writable. Keep `/docs`, `/openapi.json`, and `/api/health` proxied for developer documentation and monitoring. Do not enable FastAPI debug mode.
 
@@ -82,26 +87,97 @@ curl --fail -X POST https://demo.example.com/api/customers/grid \
     --data '{"loadOptions":{"skip":0,"take":1,"requireTotalCount":true}}'
 ```
 
-The health response is `{"status":"ok"}` and the grid response reports `totalCount: 100`. Open the site and confirm paging, filtering, grouping, summaries, the request inspector, project links, and SPA route reloads. Inspect the browser network panel to confirm `/api/customers/grid` uses the page origin. `/docs` is useful public developer documentation; hiding it is not a security boundary.
+The health response is `{"status":"ok"}` and a fresh default database reports
+`totalCount: 500`. Open the site and confirm paging, filtering, grouping, summaries,
+the request inspector, project links, and SPA route reloads. Select **Infinite Remote
+Customers** and scroll through its 50-record batches. Its footer shows the customer
+count under Name. Infinite scrolling normally omits `totalCount`; the verification
+request above explicitly requests it. Inspect the browser network panel to confirm
+`/api/customers/grid` uses the page origin. `/docs` provides the documented request
+and response examples.
 
 Use ordinary Uvicorn/FastAPI and Nginx access/error logs. Retain or rotate them under the server operator's normal policy. The application does not intentionally log complete request bodies.
 
-## Reset the deterministic database
+## Update an existing deployment to 500 records
 
-The read-only API should not drift. If a reset is required, stop the service and remove only this configured SQLite database and its sidecars, then start the service so startup reseeds it:
+An older deployment can still show 100 customers after its backend and frontend
+have been updated, because startup preserves the existing database. Switch the
+service to a fresh database file to seed 500 records while retaining the original
+database and its SQLite sidecars.
+
+The commands below use the example service and data directory from this guide.
+Substitute your deployed service name and paths if different.
+
+1. Check the installed unit and any existing overrides:
+
+   ```sh
+   sudo systemctl cat ra-devextreme-grid-demo
+   ```
+
+   Note the current `GRID_DATABASE_URL` for rollback. The new database must remain
+   inside the service's writable data directory (`ReadWritePaths` in the example).
+
+2. Choose a fresh filename, such as `demo-500.db`. If that file already exists,
+   choose another name; an existing non-empty database will not be reseeded.
+   Open a persistent systemd override:
+
+   ```sh
+   sudo systemctl edit ra-devextreme-grid-demo
+   ```
+
+   Add or update these settings in the override, preserving unrelated settings:
+
+   ```ini
+   [Service]
+   Environment="GRID_DATABASE_URL=sqlite:////var/lib/ra-devextreme-grid-demo/demo-500.db"
+   Environment="GRID_SEED_COUNT=500"
+   ```
+
+   Save and close the editor. The service account must have permission to create
+   the new file in that directory.
+
+3. Apply the override and restart the API:
+
+   ```sh
+   sudo systemctl daemon-reload
+   sudo systemctl restart ra-devextreme-grid-demo
+   sudo systemctl status ra-devextreme-grid-demo --no-pager
+   ```
+
+4. Verify the count, using your actual public hostname:
+
+   ```sh
+   curl --fail https://demo.example.com/api/customers/grid \
+       -H 'Content-Type: application/json' \
+       --data '{"loadOptions":{"skip":0,"take":1,"requireTotalCount":true}}'
+   ```
+
+   The response should include `"totalCount":500`. Refresh the browser; all four
+   reference pages use the same customer dataset. No frontend rebuild or Nginx
+   reload is required solely to switch databases.
+
+If the count remains 100, check the effective environment and service logs:
 
 ```sh
-sudo systemctl stop ra-devextreme-grid-demo
-sudo rm -f -- /var/lib/ra-devextreme-grid-demo/demo.db \
-    /var/lib/ra-devextreme-grid-demo/demo.db-shm \
-    /var/lib/ra-devextreme-grid-demo/demo.db-wal
-sudo systemctl start ra-devextreme-grid-demo
+sudo systemctl show ra-devextreme-grid-demo --property=Environment
+sudo journalctl -u ra-devextreme-grid-demo -n 50 --no-pager
 ```
 
-Confirm the resolved path and service are the demo instance before running the reset. Do not delete the database on each service restart.
+Confirm that the updated backend is installed, the service uses the new database
+path and `GRID_SEED_COUNT=500`, and the chosen database was empty before startup.
+
+To return to the original dataset, edit the override to restore the previous
+`GRID_DATABASE_URL`, then run `daemon-reload` and restart the service again. Existing
+records remain unchanged even if the seed count setting is still 500.
+
+## Reset the deterministic database
+
+For a fresh synthetic dataset later, repeat the database-switch procedure with
+another unused filename. Keep the currently active database until the replacement
+has been verified. Do not delete or recreate the database on ordinary restarts.
 
 ## Update, rollback, and artifacts
 
-The manual GitHub Actions workflow packages `demo-artifact/frontend` and `demo-artifact/backend` without a database, virtual environment, tests, or secrets. Download and inspect it, back up the currently deployed frontend/backend directories, stop the API, install the new locked backend dependencies, replace the static files and backend source, start the API, and run the verification checks. Reload Nginx only when its configuration changed.
+The manual GitHub Actions workflow packages `demo-artifact/frontend` and `demo-artifact/backend` without a database, virtual environment, tests, or secrets. Download and inspect it, back up the currently deployed frontend/backend directories, stop the API, install the new locked backend dependencies, replace the static files and backend source, start the API, and run the verification checks. Application updates preserve the configured database and its record count; use the separate database-switch procedure above to move an older dataset to 500 records. Reload Nginx only when its configuration changed.
 
 To roll back, restore the previous frontend/backend files, run `uv sync --locked` for that backend lockfile, and restart the service. The schema is currently simple and seeded read-only; review future schema changes before reusing a newer database with older code.

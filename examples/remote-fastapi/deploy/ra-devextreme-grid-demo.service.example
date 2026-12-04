@@ -8,6 +8,7 @@ User=demo-user
 Group=demo-user
 WorkingDirectory=/opt/ra-devextreme-grid-demo/backend
 Environment="GRID_DATABASE_URL=sqlite:////var/lib/ra-devextreme-grid-demo/demo.db"
+Environment="GRID_SEED_COUNT=500"
 ExecStart=/usr/bin/env uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8001
 Restart=on-failure
 RestartSec=5s
