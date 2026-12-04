@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Native infinite scrolling for `DatagridDXRemote`, with constrained-height and
+  ungrouped-mode validation, a hidden pager, and first-page resets on query changes.
+- **Infinite Remote Customers** in the FastAPI reference example, with 50-record
+  batches, full-result summaries, layout preferences, and a reload action after errors.
+  Fresh example databases seed 500 customers by default; `GRID_SEED_COUNT` configures
+  this without modifying existing databases. Isolated 100-record regressions remain unchanged.
+- Real FastAPI infinite-scroll browser checks (`pnpm test:e2e:remote-infinite`) and
+  backend coverage for count-free paging, seed configuration, and stable ordering.
 - `DatagridDXInfinite` and `DatagridDXInfiniteProps` for ungrouped React-Admin
   `InfiniteList` / `InfiniteListBase` views. Loads batches on internal grid scrolling,
   preserves managed filtering/sorting/selection/navigation, and supports retry after

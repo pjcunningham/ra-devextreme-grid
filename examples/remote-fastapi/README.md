@@ -2,7 +2,7 @@
 
 This **FastAPI + SQLModel**, **UV**-managed reference implementation and dedicated **React-Admin + Vite** frontend demonstrate real end-to-end browser integration for `DatagridDXRemote` / `dataProvider.getGrid()`.
 
-It demonstrates flat paging, ordered multi-column sorting, secure filtering, complete remote group trees, lazy remote group paging, group/total summaries, current-scope group counts, date-only transport, HTTP 422 display, and native loading panels over real HTTP with development CORS.
+It demonstrates flat paging, native infinite scrolling, ordered multi-column sorting, secure filtering, complete remote group trees, lazy remote group paging, group/total summaries, current-scope group counts, date-only transport, HTTP 422 display, and native loading panels over real HTTP with development CORS.
 
 The same source is also deployment-ready as the public live demo. Its production Vite build uses same-origin `/api`, while local Vite development continues to call `http://127.0.0.1:8000/api`. See the [generic Nginx/systemd deployment guide](./deploy/README.md). No Vite development server is used in production.
 
@@ -35,7 +35,36 @@ uv run --directory examples/remote-fastapi/backend \
     --port 8000
 ```
 
-The server listens at `http://127.0.0.1:8000`. First startup creates `backend/data/customers.db` and idempotently seeds 100 customer records.
+The server listens at `http://127.0.0.1:8000`. First startup creates `backend/data/customers.db` and seeds **500 synthetic customer records** if the database is empty. `GRID_SEED_COUNT` overrides the count (1–100000). Existing databases are left unchanged.
+
+### Infinite Remote Customers
+
+Choose **Infinite Remote Customers** in the menu, or open
+`http://127.0.0.1:5174/#/infinite-remote-customers`. The grid fills most of the browser
+height and fetches batches of 50 as you scroll inside it. Filtering and multi-column
+sorting reset the result set and scroll position. The footer count and average age
+refer to the complete filtered dataset, not just fetched rows. The request inspector
+shows advancing `skip` values and `requireTotalCount: false`. Native rendering is
+virtualised, so the number of DOM rows is not the number of records fetched.
+
+The page uses the same `/api/customers/grid` endpoint as the other examples, with
+its own `example.customers.infiniteRemote.layout` preference key. Grouping is not
+enabled. A next-batch failure keeps previously loaded rows available and displays
+an explicit **Reload results** action. No new data-provider method is required.
+
+If your existing database contains 100 records, create a separate fresh demo database
+without replacing it. For example, in PowerShell before starting the backend:
+
+```powershell
+$env:GRID_DATABASE_URL = 'sqlite:///data/customers-infinite-demo.db'
+$env:GRID_SEED_COUNT = '500'
+uv run --directory examples/remote-fastapi/backend uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Use a new filename if that database already exists; startup never tops up or resets
+an existing dataset. Restart the backend to apply environment changes. The frontend
+continues to use port 5174 and the normal API URL. The seed setting applies to the
+shared customer dataset used by all four reference pages.
 
 ### Terminal 2: Dedicated React-Admin Frontend
 
@@ -64,7 +93,9 @@ The private DevExpress build licence must be supplied through secure environment
 
 ## Running Automated End-to-End Tests
 
-The browser suite has **35 passing scenarios**: 17 flat/total-summary regressions, four complete-tree scenarios, four group-paging scenarios, and 10 layout persistence scenarios. The scenarios pass in Chromium with strict resource/console checks and fresh server/database isolation.
+The conventional browser suite covers flat/total-summary regressions, complete-tree
+grouping, group paging, and layout persistence with deterministic 100-record fixtures.
+The remote infinite suite uses a separate disposable 500-record database.
 
 ```sh
 # Install Chromium browser binaries (first-time only)
@@ -72,6 +103,9 @@ pnpm exec playwright install chromium
 
 # Run the Playwright test suite
 pnpm test:e2e
+
+# Remote infinite scrolling, isolated FastAPI/Vite on ports 8002/5178:
+pnpm test:e2e:remote-infinite
 
 # Run with headed browser window
 pnpm test:e2e:headed
@@ -101,7 +135,7 @@ uv sync --locked
 uv run uvicorn app.main:app --reload
 ```
 
-The server listens at `http://127.0.0.1:8000`; interactive OpenAPI documentation is at `/docs`. First startup creates `backend/data/customers.db` and idempotently seeds 100 customers. Tests use isolated SQLite engines and do not alter this database.
+The server listens at `http://127.0.0.1:8000`; interactive OpenAPI documentation is at `/docs`. First startup creates `backend/data/customers.db` and seeds 500 customers if empty (configurable via `GRID_SEED_COUNT`). Tests use isolated SQLite engines with explicit fixture sizes and do not alter this database.
 
 For a production-like localhost process behind Nginx:
 

@@ -247,6 +247,18 @@ const RemoteCustomerGrid = () => {
   );
 };
 
+const InfiniteRemoteCustomerGrid = () => (
+  <DatagridDXRemote<CustomerRecord>
+    resource="customers"
+    height={500}
+    scrolling={{ mode: 'infinite' }}
+    paging={{ pageSize: 50 }}
+  >
+    <Column dataField="id" />
+    <Column dataField="name" />
+  </DatagridDXRemote>
+);
+
 // 4. Utility function check
 const testFilterUtility = () => {
   const parsed: ParsedRaFilterKey = parseRaFilterKey('balance_gte');
@@ -262,6 +274,7 @@ export const App = () => {
   return (
     <Admin dataProvider={mockRemoteDataProvider}>
       <Resource name="infinite-customers" list={InfiniteCustomerList} />
+      <Resource name="infinite-remote-customers" list={InfiniteRemoteCustomerGrid} />
       <button onClick={() => setMode(mode === 'managed' ? 'remote' : 'managed')}>
         Switch Mode
       </button>

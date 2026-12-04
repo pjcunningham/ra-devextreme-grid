@@ -58,9 +58,12 @@ export const dataProvider: DatagridDXDataProvider = {
     params: GetGridParams
   ): Promise<GetGridResult<RecordType>> {
     if (
-      !['remote-customers', 'grouped-remote-customers', 'group-paged-remote-customers'].includes(
-        resource
-      )
+      ![
+        'remote-customers',
+        'infinite-remote-customers',
+        'grouped-remote-customers',
+        'group-paged-remote-customers',
+      ].includes(resource)
     ) {
       throw new Error(`Unsupported resource: ${resource}`);
     }

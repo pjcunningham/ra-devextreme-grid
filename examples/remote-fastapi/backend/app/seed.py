@@ -85,13 +85,19 @@ def generate_seed_customers(count: int = 100) -> list[Customer]:
     return customers
 
 
-def seed_customers_if_empty(session: Session) -> int:
+def seed_customers_if_empty(session: Session, count: int = 100) -> int:
+    if (
+        isinstance(count, bool)
+        or not isinstance(count, int)
+        or not 1 <= count <= 100_000
+    ):
+        raise ValueError("Seed count must be an integer between 1 and 100000")
     statement = select(func.count(Customer.id))
     existing_count = session.exec(statement).one()
     if existing_count > 0:
         return 0
 
-    customers = generate_seed_customers(100)
+    customers = generate_seed_customers(count)
     for customer in customers:
         session.add(customer)
     session.commit()

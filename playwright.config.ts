@@ -11,7 +11,7 @@ const e2eDbPath = path
 
 export default defineConfig({
   testDir: './tests/e2e',
-  testIgnore: 'production-demo.spec.ts',
+  testIgnore: ['production-demo.spec.ts', 'remote-infinite.spec.ts'],
   globalSetup: './tests/e2e/global-setup.ts',
   fullyParallel: false,
   workers: 1,
@@ -43,6 +43,7 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         GRID_DATABASE_URL: `sqlite:///${e2eDbPath}`,
+        GRID_SEED_COUNT: '100',
       },
     },
     {

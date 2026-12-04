@@ -37,20 +37,21 @@ DatagridDXRemote
 
 ## Feature Comparison Matrix
 
-| Feature                   |    Managed (`DatagridDX`)    | Remote (`DatagridDXRemote`) | Notes                                                                                |
-| :------------------------ | :--------------------------: | :-------------------------: | :----------------------------------------------------------------------------------- |
-| **Data Provider Method**  |         `getList()`          |         `getGrid()`         | Managed uses standard React-Admin data providers; remote requires `getGrid()`        |
-| **Container Component**   |      Requires `<List>`       |  Standalone Resource list   | **Do not wrap `DatagridDXRemote` in `<List>`**                                       |
-| **Paging**                |    `DatagridDXPagination`    |    Native DataGrid Pager    | Managed uses React-Admin pagination; remote uses DevExtreme `skip`/`take`            |
-| **Single-Column Sort**    |             Yes              |             Yes             | Bidirectional synchronization in managed mode; native remote sorting in remote mode  |
-| **Multi-Column Sort**     |              No              |             Yes             | Remote mode allows multi-column sorting expressions sent to the backend              |
-| **Filter Row**            |          Translated          |           Native            | Managed translates Filter Row to React-Admin filter payload; remote sends native AST |
-| **Grouping & Aggregates** |              No              |             Yes             | Remote mode supports expanded grouping and SQL group summaries                       |
-| **Group Paging**          |              No              |             Yes             | Opt-in lazy remote grouping (`groupPaging={true}`) for scalable datasets             |
-| **Total Summaries**       |              No              |             Yes             | Native footer summaries (sum, avg, min, max, count) calculated across dataset        |
-| **Cross-Page Selection**  |             Yes              |           Not yet           | Managed mode uses React-Admin selection state; remote selection is deferred          |
-| **Row Navigation**        | `rowClick="edit"` / `"show"` |      Native row events      | Managed mode triggers React-Admin route redirects                                    |
-| **Visual Column Layout**  |             Yes              |             Yes             | Opt-in React-Admin Store persistence via `layoutPreferenceKey`                       |
+| Feature                   |    Managed (`DatagridDX`)    |    Remote (`DatagridDXRemote`)     | Notes                                                                                |
+| :------------------------ | :--------------------------: | :--------------------------------: | :----------------------------------------------------------------------------------- |
+| **Data Provider Method**  |         `getList()`          |            `getGrid()`             | Managed uses standard React-Admin data providers; remote requires `getGrid()`        |
+| **Container Component**   |      Requires `<List>`       |      Standalone Resource list      | **Do not wrap `DatagridDXRemote` in `<List>`**                                       |
+| **Paging**                |    `DatagridDXPagination`    |       Native DataGrid Pager        | Managed uses React-Admin pagination; remote uses DevExtreme `skip`/`take`            |
+| **Infinite Scrolling**    |     `DatagridDXInfinite`     | Native `scrolling.mode='infinite'` | Ungrouped lists with a constrained grid height                                       |
+| **Single-Column Sort**    |             Yes              |                Yes                 | Bidirectional synchronization in managed mode; native remote sorting in remote mode  |
+| **Multi-Column Sort**     |              No              |                Yes                 | Remote mode allows multi-column sorting expressions sent to the backend              |
+| **Filter Row**            |          Translated          |               Native               | Managed translates Filter Row to React-Admin filter payload; remote sends native AST |
+| **Grouping & Aggregates** |              No              |                Yes                 | Remote mode supports expanded grouping and SQL group summaries                       |
+| **Group Paging**          |              No              |                Yes                 | Opt-in lazy remote grouping (`groupPaging={true}`) for scalable datasets             |
+| **Total Summaries**       |              No              |                Yes                 | Native footer summaries (sum, avg, min, max, count) calculated across dataset        |
+| **Cross-Page Selection**  |             Yes              |              Not yet               | Managed mode uses React-Admin selection state; remote selection is deferred          |
+| **Row Navigation**        | `rowClick="edit"` / `"show"` |         Native row events          | Managed mode triggers React-Admin route redirects                                    |
+| **Visual Column Layout**  |             Yes              |                Yes                 | Opt-in React-Admin Store persistence via `layoutPreferenceKey`                       |
 
 ---
 
@@ -280,6 +281,51 @@ export const App = () => (
 ```
 
 ---
+
+## Remote Infinite Scrolling (`DatagridDXRemote`)
+
+For a backend implementing `getGrid()`, use native DevExtreme infinite scrolling
+on the existing remote component. Do not wrap it in `List` or `InfiniteList`:
+
+```tsx
+<DatagridDXRemote
+  resource="customers"
+  height="max(320px, calc(100dvh - 240px))"
+  scrolling={{ mode: 'infinite', preloadEnabled: false }}
+  paging={{ pageSize: 50 }}
+  sorting={{ mode: 'multiple' }}
+  filterRow={{ visible: true }}
+>
+  <Column dataField="id" dataType="number" />
+  <Column dataField="name" dataType="string" />
+</DatagridDXRemote>
+```
+
+- A constrained `height` is required. Leave `paging.pageIndex` at zero/omitted;
+  `paging.pageSize` controls the batch size. The adapter hides the pager and group panel.
+- DevExtreme owns loading and virtual row rendering, using the existing
+  `getGrid(resource, { loadOptions })` contract with `skip`/`take`. Native loads
+  may combine pages, so a provider should honour the requested range.
+- Infinite loads use `requireTotalCount: false`. Return `{ data }` when no
+  summaries are requested; a `totalCount` query is unnecessary. The final partial
+  batch establishes the end; an exact multiple can require one final empty load.
+- Sorting and filtering restart from the first page and scroll back to the top.
+  The backend must apply these operations before paging and use deterministic
+  ordering, including a unique tie-breaker when sort values repeat.
+- Configured total summaries still describe the entire filtered dataset. DevExtreme
+  requests them when the query changes, then retains them across later batches.
+- Existing native loading/error events and the forwarded grid ref remain available.
+  Handle `onDataErrorOccurred` and use a deliberate reload action to recover from
+  failures; the reference example demonstrates this.
+- Grouping and `groupPaging` are unsupported with infinite scrolling in this version.
+  Remote selection and inline editing remain outside the component's current scope.
+- Visual layout persistence remains available. It does not restore old queries,
+  loaded pages, or scroll positions. This feature does not guarantee bounded data-cache
+  memory: virtual rendering limits DOM rows, while fetched records may remain cached.
+
+The FastAPI reference example includes **Infinite Remote Customers** at
+`/#/infinite-remote-customers`, with 500 synthetic records on a fresh default database.
+Run `pnpm test:e2e:remote-infinite` for isolated browser checks against FastAPI.
 
 ## Visual Layout Persistence
 

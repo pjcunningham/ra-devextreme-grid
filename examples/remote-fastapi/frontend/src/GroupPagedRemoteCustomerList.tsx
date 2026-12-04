@@ -69,7 +69,13 @@ export function GroupPagedRemoteCustomerList(): React.JSX.Element {
           selectedFilterOperation="="
         />
         <Column dataField="age" caption="Age" dataType="number" autoExpandGroup={false} />
-        <Column dataField="joined_on" caption="Joined On" dataType="date" autoExpandGroup={false} />
+        <Column
+          dataField="joined_on"
+          caption="Joined On"
+          dataType="date"
+          format="yyyy-MM-dd"
+          autoExpandGroup={false}
+        />
         <Summary>
           <GroupItem column="id" summaryType="count" displayFormat="Group customers: {0}" />
           <GroupItem

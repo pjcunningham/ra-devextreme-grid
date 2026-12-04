@@ -12,6 +12,7 @@ import { useDataProvider, useResourceContext, type RaRecord } from 'react-admin'
 import { createGridStore } from './remote/createGridStore';
 import { validateSummaryOptions } from './remote/summaryOptions';
 import { readGroupPagingContext, validateGroupingOptions } from './remote/groupingOptions';
+import { validateScrollingOptions } from './remote/scrollingOptions';
 import type { DatagridDXDataProvider } from './remote/types';
 import type { DatagridDXRemoteProps } from './types';
 import { useGridLayoutPersistence } from './persistence/useGridLayoutPersistence';
@@ -37,6 +38,8 @@ export const DatagridDXRemote = forwardRef(function DatagridDXRemote<
     resource: resourceProp,
     paging,
     sorting,
+    scrolling,
+    pager,
     grouping: groupingProp,
     groupPanel,
     groupPaging = false,
@@ -58,6 +61,7 @@ export const DatagridDXRemote = forwardRef(function DatagridDXRemote<
   const validateBeforeLoad = useCallback(() => {
     validateSummaryOptions(instance.current?.option('summary'));
     validateGroupingOptions(instance.current, groupPaging);
+    validateScrollingOptions(instance.current);
   }, [groupPaging]);
   const getGroupPagingContext = useCallback(
     () => (groupPaging ? readGroupPagingContext(instance.current) : undefined),
@@ -68,6 +72,7 @@ export const DatagridDXRemote = forwardRef(function DatagridDXRemote<
   >(
     (event) => {
       instance.current = event.component ?? null;
+      validateScrollingOptions(instance.current, true);
       validateBeforeLoad();
       onInitialized?.(event);
     },
@@ -77,6 +82,29 @@ export const DatagridDXRemote = forwardRef(function DatagridDXRemote<
     NonNullable<DatagridDXRemoteProps<RecordType>['onOptionChanged']>
   >(
     (event) => {
+      if (
+        event.component.option('scrolling.mode') === 'infinite' &&
+        (event.name === 'filterValue' ||
+          (event.name === 'columns' &&
+            /\.(sortOrder|sortIndex|filterValue|filterValues)$/.test(event.fullName)))
+      ) {
+        // Native infinite mode can otherwise retain the old viewport's page after a query change.
+        event.component.option('paging.pageIndex', 0);
+        event.component.getScrollable()?.scrollTo({ top: 0 });
+      }
+      if (
+        [
+          'scrolling',
+          'height',
+          'paging',
+          'pager',
+          'groupPanel',
+          'columns',
+          'remoteOperations',
+        ].includes(event.name)
+      ) {
+        validateScrollingOptions(event.component);
+      }
       if (event.name === 'summary') validateSummaryOptions(event.component.option('summary'));
       if (
         [
@@ -114,6 +142,7 @@ export const DatagridDXRemote = forwardRef(function DatagridDXRemote<
     [onDisposing, handleLayoutDisposing]
   );
   const { pageIndex, pageSize } = paging ?? {};
+  const infinite = scrolling?.mode === 'infinite';
   const pagingOptions = useMemo(
     () => ({
       enabled: true,
@@ -153,12 +182,25 @@ export const DatagridDXRemote = forwardRef(function DatagridDXRemote<
       onDisposing={handleDisposing}
       dataSource={store}
       defaultPaging={pagingOptions}
+      {...(scrolling === undefined ? {} : { scrolling })}
+      {...(infinite
+        ? { pager: { ...pager, visible: false } }
+        : pager === undefined
+          ? {}
+          : { pager })}
       sorting={sortingOptions}
       remoteOperations={operationOptions}
       selection={selection}
       syncLookupFilterValues={false}
-      {...(groupingProp === undefined ? {} : { grouping: groupingProp })}
-      {...(groupPanel === undefined ? {} : { groupPanel })}
+      {...(infinite
+        ? {
+            grouping: { ...groupingProp, contextMenuEnabled: false },
+            groupPanel: { ...groupPanel, visible: false },
+          }
+        : {
+            ...(groupingProp === undefined ? {} : { grouping: groupingProp }),
+            ...(groupPanel === undefined ? {} : { groupPanel }),
+          })}
       headerFilter={hiddenOptions.header}
       filterPanel={hiddenOptions.filter}
       searchPanel={hiddenOptions.search}

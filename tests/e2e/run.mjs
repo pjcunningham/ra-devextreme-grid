@@ -8,7 +8,11 @@ import process from 'node:process';
 import console from 'node:console';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const database = path.join(root, 'examples/remote-fastapi/backend/data/e2e_customers.db');
+const infinite = process.argv.includes('playwright.remote-infinite.config.ts');
+const database = path.join(
+  root,
+  `examples/remote-fastapi/backend/data/${infinite ? 'e2e_infinite' : 'e2e_customers'}.db`
+);
 const files = [database, `${database}-journal`, `${database}-wal`, `${database}-shm`];
 const require = createRequire(import.meta.url);
 
@@ -38,12 +42,14 @@ async function freePort(port) {
   });
 }
 
-await freePort(8000);
-await freePort(5174);
+const ports = infinite ? [8002, 5178] : [8000, 5174];
+for (const port of ports) await freePort(port);
 clean(true);
 if (files.some((file) => fs.existsSync(file)))
   throw new Error(`Fresh E2E database still exists: ${database}`);
-console.log(`[isolation] Ports 8000/5174 free; database absent before server startup: ${database}`);
+console.log(
+  `[isolation] Ports ${ports.join('/')} free; database absent before server startup: ${database}`
+);
 let exitCode = 1;
 try {
   const result = spawnSync(

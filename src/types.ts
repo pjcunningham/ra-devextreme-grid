@@ -234,6 +234,7 @@ export type DatagridDXRemoteProps<RecordType extends RaRecord = RaRecord> = Omit
   layoutPreferenceKey?: string;
   /** Opt into lazy remote groups; requires autoExpandAll=false and no expandAll(). */
   groupPaging?: boolean;
+  /** With scrolling.mode='infinite', pageSize is the batch size; start at pageIndex 0. */
   paging?: Omit<NonNullable<IDataGridOptions<RecordType, RecordType['id']>['paging']>, 'enabled'>;
   grouping?: DatagridDXRemoteGroupingOptions;
   summary?: DatagridDXRemoteSummaryOptions;

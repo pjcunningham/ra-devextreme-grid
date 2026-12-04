@@ -6,6 +6,7 @@ import { dataProvider, onGridSuccess } from './dataProvider';
 import { DemoIntro } from './DemoIntro';
 import { GroupedRemoteCustomerList } from './GroupedRemoteCustomerList';
 import { GroupPagedRemoteCustomerList } from './GroupPagedRemoteCustomerList';
+import { InfiniteRemoteCustomerList } from './InfiniteRemoteCustomerList';
 
 export interface Customer extends RaRecord {
   id: number;
@@ -136,6 +137,7 @@ export function RemoteCustomerList(): React.JSX.Element {
           dataField="joined_on"
           caption="Joined On"
           dataType="date"
+          format="yyyy-MM-dd"
           filterOperations={[...dateFilterOperations]}
           selectedFilterOperation="="
         />
@@ -167,6 +169,11 @@ export function App(): React.JSX.Element {
         name="remote-customers"
         list={RemoteCustomerList}
         options={{ label: 'Remote Customers' }}
+      />
+      <Resource
+        name="infinite-remote-customers"
+        list={InfiniteRemoteCustomerList}
+        options={{ label: 'Infinite Remote Customers' }}
       />
       <Resource
         name="grouped-remote-customers"

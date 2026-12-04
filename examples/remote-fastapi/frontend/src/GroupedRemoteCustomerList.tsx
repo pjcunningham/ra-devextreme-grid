@@ -63,7 +63,7 @@ export function GroupedRemoteCustomerList(): React.JSX.Element {
           selectedFilterOperation="="
         />
         <Column dataField="age" caption="Age" dataType="number" />
-        <Column dataField="joined_on" caption="Joined On" dataType="date" />
+        <Column dataField="joined_on" caption="Joined On" dataType="date" format="yyyy-MM-dd" />
         <Summary>
           <GroupItem column="id" summaryType="count" displayFormat="Group customers: {0}" />
           <GroupItem

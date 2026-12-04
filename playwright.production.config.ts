@@ -25,7 +25,7 @@ export default defineConfig({
       url: 'http://127.0.0.1:8001/api/health',
       timeout: 120_000,
       reuseExistingServer: false,
-      env: { GRID_DATABASE_URL: `sqlite:///${database}` },
+      env: { GRID_DATABASE_URL: `sqlite:///${database}`, GRID_SEED_COUNT: '100' },
     },
     {
       command: 'node tests/e2e/production-server.mjs',

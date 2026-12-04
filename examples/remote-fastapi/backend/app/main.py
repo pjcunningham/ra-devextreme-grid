@@ -1,3 +1,4 @@
+import os
 from collections.abc import AsyncGenerator, Generator, Sequence
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
@@ -24,6 +25,7 @@ def create_app(
     engine: Engine | None = None,
     *,
     cors_origins: Sequence[str] = (),
+    seed_count: int = 100,
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     effective_engine = engine or get_default_engine()
@@ -32,7 +34,7 @@ def create_app(
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         SQLModel.metadata.create_all(effective_engine)
         with Session(effective_engine) as session:
-            seed_customers_if_empty(session)
+            seed_customers_if_empty(session, seed_count)
         yield
 
     app = FastAPI(
@@ -99,4 +101,7 @@ def create_app(
     return app
 
 
-app = create_app(cors_origins=LOCAL_DEVELOPMENT_ORIGINS)
+app = create_app(
+    cors_origins=LOCAL_DEVELOPMENT_ORIGINS,
+    seed_count=int(os.environ.get("GRID_SEED_COUNT", "500")),
+)
