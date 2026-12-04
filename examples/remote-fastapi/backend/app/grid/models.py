@@ -111,20 +111,45 @@ class GridLoadOptions(BaseModel):
 
     skip: int = Field(default=0, ge=0)
     take: int = Field(default=DEFAULT_PAGE_SIZE, gt=0, le=MAX_PAGE_SIZE)
-    require_total_count: bool | None = Field(default=None, alias="requireTotalCount")
+    require_total_count: bool | None = Field(
+        default=None,
+        alias="requireTotalCount",
+        description=(
+            "Request the matching record count before paging. Native infinite "
+            "scrolling uses false; when false/omitted, totalCount is omitted."
+        ),
+    )
     sort: list[GridSortDescriptor | GridPagingSortDescriptor] | None = None
     filter: list[JsonValue] | None = None
     total_summary: list[GridSummaryDescriptor] | None = Field(
-        default=None, alias="totalSummary", max_length=MAX_SUMMARY_ITEMS, strict=True
+        default=None,
+        alias="totalSummary",
+        max_length=MAX_SUMMARY_ITEMS,
+        strict=True,
+        description=(
+            "Whole-result aggregate descriptors; response summary values "
+            "preserve this order."
+        ),
     )
     group: list[GridGroupDescriptor] | None = Field(
         default=None, max_length=MAX_GROUP_LEVELS, strict=True
     )
     group_summary: list[GridSummaryDescriptor] | None = Field(
-        default=None, alias="groupSummary", max_length=MAX_SUMMARY_ITEMS, strict=True
+        default=None,
+        alias="groupSummary",
+        max_length=MAX_SUMMARY_ITEMS,
+        strict=True,
+        description=(
+            "Per-group aggregate descriptors; each group summary preserves this order."
+        ),
     )
     require_group_count: StrictBool | None = Field(
-        default=None, alias="requireGroupCount"
+        default=None,
+        alias="requireGroupCount",
+        description=(
+            "Request the group count before paging in the current "
+            "level/filter/parent scope."
+        ),
     )
     group_paging_context: GridGroupPagingContext | None = Field(
         default=None, alias="groupPagingContext"
@@ -257,9 +282,30 @@ class GridResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     data: list[CustomerRead] | list[GridGroupItem]
-    total_count: int | None = Field(default=None, alias="totalCount")
-    summary: list[JsonValue] | None = None
-    group_count: StrictInt | None = Field(default=None, alias="groupCount", ge=0)
+    total_count: int | None = Field(
+        default=None,
+        alias="totalCount",
+        description=(
+            "Matching records before paging, returned only when requested; "
+            "otherwise omitted."
+        ),
+    )
+    summary: list[JsonValue] | None = Field(
+        default=None,
+        description=(
+            "Whole-filtered-result values in totalSummary descriptor order; "
+            "omitted when not requested."
+        ),
+    )
+    group_count: StrictInt | None = Field(
+        default=None,
+        alias="groupCount",
+        ge=0,
+        description=(
+            "Requested group count in the current level/filter/parent scope, "
+            "before paging."
+        ),
+    )
 
     @model_validator(mode="after")
     def validate_request_shape(self, info: ValidationInfo) -> Self:

@@ -57,7 +57,12 @@ export function InfiniteRemoteCustomerList() {
         <Column dataField="age" caption="Age" dataType="number" />
         <Column dataField="joined_on" caption="Joined On" dataType="date" format="yyyy-MM-dd" />
         <Summary>
-          <TotalItem column="id" summaryType="count" displayFormat="Customers: {0}" />
+          <TotalItem
+            column="id"
+            summaryType="count"
+            showInColumn="name"
+            displayFormat="Customers: {0}"
+          />
           <TotalItem
             column="age"
             summaryType="avg"

@@ -3,7 +3,7 @@ from collections.abc import AsyncGenerator, Generator, Sequence
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Body, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
@@ -12,6 +12,11 @@ from sqlmodel import Session, SQLModel
 from app.database import get_default_engine, get_session
 from app.grid.fields import GridQueryError
 from app.grid.models import GridRequest, GridResponse
+from app.grid.openapi import (
+    GRID_DESCRIPTION,
+    GRID_REQUEST_EXAMPLES,
+    GRID_RESPONSE_EXAMPLES,
+)
 from app.grid.query import execute_customer_grid_query
 from app.seed import seed_customers_if_empty
 
@@ -39,7 +44,11 @@ def create_app(
 
     app = FastAPI(
         title="ra-devextreme-grid FastAPI example",
-        description="Reference backend for React-Admin DevExtreme remote data grid",
+        description=(
+            "Reference backend for the React-Admin DevExtreme remote grid. "
+            "A custom JSON query contract with optional counts and ordered summaries; "
+            "not OData or the Simple REST provider dialect."
+        ),
         version="0.1.0",
         lifespan=lifespan,
     )
@@ -74,9 +83,18 @@ def create_app(
         "/api/customers/grid",
         response_model=GridResponse,
         response_model_exclude_unset=True,
+        summary="Query customers with DevExtreme load options",
+        description=GRID_DESCRIPTION,
+        tags=["Customer grid"],
+        responses={
+            200: {
+                "description": "Requested rows with optional count/summary metadata.",
+                "content": {"application/json": {"examples": GRID_RESPONSE_EXAMPLES}},
+            }
+        },
     )
     def customers_grid(
-        request: GridRequest,
+        request: Annotated[GridRequest, Body(openapi_examples=GRID_REQUEST_EXAMPLES)],
         session: Annotated[Session, Depends(get_session)],
     ) -> GridResponse:
         records, total_count, summary, group_count = execute_customer_grid_query(

@@ -164,15 +164,106 @@ DevExtreme native filter (possibly containing Date objects)
   -> one SQLAlchemy WHERE expression
        -> filtered COUNT when requested
        -> Customer SELECT -> ORDER BY -> OFFSET -> LIMIT
-  -> { data, totalCount? }
+  -> { data, totalCount?, summary?, groupCount? }
 ```
 
 - Request envelope stays `{ "loadOptions": { ... } }`. Supported properties include `skip`, `take`, `requireTotalCount`, `sort`, `filter`, `totalSummary`, `group`, `groupSummary`, `requireGroupCount`, and optional `groupPagingContext`.
 - TypeScript remains `filter?: unknown[] | null`; Python remains `filter: list[JsonValue] | None`. The generic adapter preserves native expressions; the backend performs semantic validation. No new endpoint or managed-filter suffix DSL.
 - For **flat requests**, omitted/null `skip` defaults to 0 and omitted/null `take` to 20. `skip >= 0`, `1 <= take <= 100`; existing validation is unchanged. **Complete-tree grouped requests omit both paging fields**. Lazy group/leaf requests use strict explicit bounds and native omission rules described below.
 - Sort descriptors are ordered `{ "selector": "company", "desc": false }` entries. Default order is `id ASC`; append `id ASC` when no explicit ID sort exists. Explicit `id DESC` remains respected.
-- Count runs only for `requireTotalCount: true`. Otherwise `totalCount` is omitted, not null. Record nulls such as `age: null` remain present.
+- A separate `totalCount` query runs only for `requireTotalCount: true`. Otherwise `totalCount` is omitted, not null. A requested count summary still computes its aggregate even when `requireTotalCount` is false. Record nulls such as `age: null` remain present.
 - Sorting and filtering validate before either query executes. The same compiled expression object is reused for count and data; no in-memory post-page filtering.
+
+### API dialect and count metadata
+
+`POST /api/customers/grid` implements a **custom JSON query API aligned with
+DevExtreme load options**, exposed through the application's `getGrid()` provider.
+It is not OData or the React-Admin Simple REST provider dialect. The provider reads
+metadata from the JSON response; this endpoint does not depend on `X-Total-Count`
+or `Content-Range` headers.
+
+React-Admin's provider interface and an HTTP wire protocol are separate contracts.
+If another application uses a standard REST provider, its endpoint shape, query
+parameters and count/header conventions must match that provider. Adding a count
+header alone does not make this grid endpoint compatible with that dialect.
+
+| Response property    | Meaning                                                                              | Returned when                                  |
+| -------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| `data`               | Requested records, or native group nodes for grouped queries                         | Always                                         |
+| `totalCount`         | Matching record count before paging; includes current request filters/parent scope   | `requireTotalCount: true`                      |
+| `summary`            | Aggregates for the complete filtered result, in `totalSummary` descriptor order      | `totalSummary` is requested                    |
+| `groupCount`         | Group count at the requested grouping level/filter/parent scope, before group paging | `requireGroupCount: true` with an active group |
+| Group node `count`   | Number of records belonging to that group                                            | Collapsed group-paging nodes                   |
+| Group node `summary` | Aggregates for that group, in `groupSummary` descriptor order                        | Group summaries are requested                  |
+
+With lazy group paging, `summary` uses the global user filter in
+`groupPagingContext.filter`; the current request's filter can additionally restrict
+a particular parent group. `totalCount` and `groupCount` follow that current scope.
+The [group-paging contract](#remote-group-paging-phase-8c) below describes the wire details.
+
+### Paginated and infinite request examples
+
+The same endpoint supports these patterns:
+
+**Paginated list** — request a matching-record count alongside the page:
+
+```json
+{ "loadOptions": { "skip": 0, "take": 50, "requireTotalCount": true } }
+```
+
+The response contains `data` and `totalCount`. For the unfiltered fresh demo,
+`totalCount` is 500, regardless of how many rows are in that particular page.
+
+**Initial infinite batch** — request global summaries without pagination totals:
+
+```json
+{
+  "loadOptions": {
+    "skip": 0,
+    "take": 50,
+    "requireTotalCount": false,
+    "totalSummary": [
+      { "selector": "id", "summaryType": "count" },
+      { "selector": "age", "summaryType": "avg" }
+    ]
+  }
+}
+```
+
+The response contains `data` and `summary`, for example
+`summary: [500, 41.88317757009346]`. Entry zero is the customer count, entry one is
+average age; their meaning comes from the requested descriptor order. There is no
+`totalCount` property, even though the count summary is available for the footer.
+
+**Subsequent infinite batch** — retrieve the next records without repeating summaries:
+
+```json
+{ "loadOptions": { "skip": 50, "take": 50, "requireTotalCount": false } }
+```
+
+The response contains only `data`. DevExtreme retains the previously fetched
+summaries and requests updated ones when its query changes. It does not need an
+exact total to fetch more rows. A short batch establishes the end of the list; an
+exact page-size multiple can require one final empty batch. A missing `totalCount`
+on these responses is expected, not an indication of a missing HTTP header.
+
+All counts and summaries describe matching data before paging, rather than the
+current page or the rows rendered in the browser. Dates use `YYYY-MM-DD`; invalid
+selectors, filters and load options return HTTP 422 with a `detail` array.
+
+### Interactive OpenAPI documentation
+
+Open `http://127.0.0.1:8000/docs` and expand **Customer grid → Query customers with
+DevExtreme load options**. The request and response example selectors include:
+
+- `paginated`: records with a requested `totalCount`.
+- `infiniteInitial`: records with ordered global summaries, without `totalCount`.
+- `infiniteContinuation`: a later batch containing records only.
+
+These complete examples use one-record batches for readability and assume the
+fresh 500-record dataset. The generated schema at `/openapi.json` also describes
+the individual count and summary properties. Restart the backend after updating
+its source to refresh the interactive documentation.
 
 ## Supported Filter Grammar
 
